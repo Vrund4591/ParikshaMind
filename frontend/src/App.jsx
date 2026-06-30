@@ -2,7 +2,14 @@ import { useState } from "react";
 import "./index.css";
 
 const API = "http://localhost:8000";
-const TOPICS = ["Heat Transfer", "Pascal's Law", "Circuit Protection", "Semiconductors"];
+const TOPICS = [
+  "Heat Transfer",
+  "Fluid Mechanics",
+  "Safety & Protection",
+  "Circuit Protection",
+  "Semiconductors",
+  "Diodes",
+];
 
 export default function App() {
   const [stage, setStage] = useState("home"); // home | loading | quiz | results
