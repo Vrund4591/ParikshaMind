@@ -29,3 +29,6 @@ databases/
 .DS_Store
 .idea/
 .vscode/
+
+# per-user runtime state (not demo content)
+mastery.json

@@ -18,6 +18,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+import mastery
 import memory
 import question_bank
 
@@ -59,14 +60,18 @@ async def health():
 @app.post("/session/start")
 async def session_start(req: StartReq):
     # recall() the learner's mastery to greet them + steer toward weak areas
-    mastery = await memory.recall_mastery(req.user_id)
+    mastery_summary = await memory.recall_mastery(req.user_id)
     topic = req.topic or DEFAULT_TOPIC
 
     # Serve from the pre-generated bank (instant, zero LLM tokens). Only fall back
     # to live generation if the bank has nothing cached for this topic.
     questions = question_bank.get_questions(topic, req.n)
     if not questions:
-        weak_hint = f"Learner history: {mastery} Emphasise their weak areas." if mastery else ""
+        weak_hint = (
+            f"Learner history: {mastery_summary} Emphasise their weak areas."
+            if mastery_summary
+            else ""
+        )
         questions = await memory.generate_quiz(topic, n=req.n, weak_hint=weak_hint)
     if not questions:
         raise HTTPException(status_code=502, detail="Could not generate questions — please retry.")
@@ -86,7 +91,8 @@ async def session_start(req: StartReq):
     return {
         "session_id": session_id,
         "topic": topic,
-        "welcome_back": mastery,  # empty string for a brand-new learner
+        "welcome_back": mastery_summary,  # "" for a brand-new learner
+        "mastered": mastery.get_mastered(req.user_id),
         "questions": client_questions,
     }
 
@@ -115,17 +121,32 @@ async def session_end(req: EndReq):
     qs, ans = sess["questions"], sess["answers"]
     total = len(qs)
     score = sum(1 for i, q in enumerate(qs) if ans.get(i) == q["correct_index"])
+    mastered = total > 0 and score == total
     missed = [qs[i]["question"][:80] for i in range(total) if ans.get(i) != qs[i]["correct_index"]]
 
     # remember() the outcome into the learner's graph, then improve() (re-weight)
     await memory.remember_result(sess["user_id"], sess["topic"], score, total, missed)
     with suppress(Exception):
         await memory.improve_user(sess["user_id"])
+    if mastered:
+        mastery.mark_mastered(sess["user_id"], sess["topic"])  # retire from future sessions
 
     SESSIONS.pop(req.session_id, None)
-    return {"topic": sess["topic"], "score": score, "total": total, "mastered": score == total}
+    return {"topic": sess["topic"], "score": score, "total": total, "mastered": mastered}
 
 
 @app.get("/progress/{user_id}")
 async def progress(user_id: str):
-    return {"summary": await memory.recall_mastery(user_id)}
+    return {
+        "summary": await memory.recall_mastery(user_id),
+        "mastered": mastery.get_mastered(user_id),
+    }
+
+
+@app.post("/reset/{user_id}")
+async def reset(user_id: str):
+    """forget() the learner's entire graph memory + clear mastery (fresh start)."""
+    with suppress(Exception):
+        await memory.forget_user_memory(user_id)
+    mastery.reset_user(user_id)
+    return {"reset": True, "user_id": user_id}
