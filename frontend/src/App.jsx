@@ -22,6 +22,7 @@ export default function App() {
   const [score, setScore] = useState(0);
   const [results, setResults] = useState(null);
   const [error, setError] = useState("");
+  const [resetMsg, setResetMsg] = useState("");
 
   async function startSession() {
     setError("");
@@ -44,6 +45,13 @@ export default function App() {
       setError(String(e.message || e));
       setStage("home");
     }
+  }
+
+  async function resetProgress() {
+    if (!name) return;
+    setResetMsg("");
+    await fetch(`${API}/reset/${encodeURIComponent(name)}`, { method: "POST" }).catch(() => {});
+    setResetMsg(`Memory wiped for "${name}" — fresh start (forget()).`);
   }
 
   async function submitAnswer(choice) {
@@ -104,6 +112,8 @@ export default function App() {
           </select>
         </label>
         <button onClick={startSession}>Start session</button>
+        <button className="ghost" onClick={resetProgress}>Reset my progress</button>
+        {resetMsg && <p className="reset-msg">{resetMsg}</p>}
         {error && <p className="err">{error}</p>}
       </Shell>
     );
@@ -115,6 +125,9 @@ export default function App() {
       <Shell>
         {session.welcome_back && idx === 0 && (
           <div className="welcome">👋 <b>Welcome back!</b> {session.welcome_back}</div>
+        )}
+        {session.mastered?.length > 0 && idx === 0 && (
+          <div className="mastered">✓ Mastered &amp; retired: {session.mastered.join(", ")}</div>
         )}
         <div className="progress">
           {session.topic} · Question {idx + 1} of {session.questions.length}
