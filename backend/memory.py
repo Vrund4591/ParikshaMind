@@ -68,7 +68,7 @@ async def recall_mastery(user_id: str) -> str:
 # --------------------------------------------------------------------------- #
 # search -> MCQ generation (grounded in the syllabus graph)
 # --------------------------------------------------------------------------- #
-async def generate_quiz(topic: str, n: int = 5, weak_hint: str = "") -> list[dict]:
+async def generate_quiz(topic: str, n: int = 5, weak_hint: str = "", attempts: int = 3) -> list[dict]:
     prompt = (
         f"Generate exactly {n} multiple-choice questions on '{topic}' for the GSSSB "
         f"Junior Industries Inspector exam, grounded in the syllabus knowledge. {weak_hint}\n"
@@ -77,12 +77,18 @@ async def generate_quiz(topic: str, n: int = 5, weak_hint: str = "") -> list[dic
         '"correct_index": <0-3>, "explanation": "..."}. '
         "Exactly four options per question. No markdown, no text outside the JSON array."
     )
-    results = await cognee.search(
-        query_text=prompt,
-        query_type=SearchType.GRAPH_COMPLETION,
-        datasets=[SYLLABUS_DATASET],
-    )
-    return _parse_mcqs(_results_text(results))
+    # GRAPH_COMPLETION is free-form text; occasionally the LLM wraps or malforms the
+    # JSON. Retry a few times so a one-off bad generation never breaks a session.
+    for _ in range(attempts):
+        results = await cognee.search(
+            query_text=prompt,
+            query_type=SearchType.GRAPH_COMPLETION,
+            datasets=[SYLLABUS_DATASET],
+        )
+        mcqs = _parse_mcqs(_results_text(results))
+        if mcqs:
+            return mcqs
+    return []
 
 
 # --------------------------------------------------------------------------- #
