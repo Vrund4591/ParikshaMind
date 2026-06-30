@@ -1,0 +1,31 @@
+# Secrets — NEVER commit
+.env
+*.local.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+build/
+.next/
+*.log
+
+# Cognee local data stores
+.cognee_system/
+.cognee/
+*.lance/
+*.sqlite
+databases/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
