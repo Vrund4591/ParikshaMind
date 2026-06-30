@@ -59,6 +59,7 @@ async def recall_mastery(user_id: str) -> str:
                 "scores). Be concise. If there is no history, say so."
             ),
             datasets=[user_dataset(user_id)],
+            top_k=5,  # keep the recall prompt compact (free-tier token budget)
         )
     except Exception:
         return ""
@@ -84,6 +85,8 @@ async def generate_quiz(topic: str, n: int = 5, weak_hint: str = "", attempts: i
             query_text=prompt,
             query_type=SearchType.GRAPH_COMPLETION,
             datasets=[SYLLABUS_DATASET],
+            top_k=5,  # small retrieval context -> compact prompt, stays under Groq's 12K TPM
+            wide_search_top_k=20,
         )
         mcqs = _parse_mcqs(_results_text(results))
         if mcqs:

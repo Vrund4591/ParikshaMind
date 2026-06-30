@@ -47,6 +47,11 @@ async def main():
         if not body:
             print(f"!! SKIP {topic}: '## {heading}' not found in {filename}")
             continue
+        # Trim to keep cognify prompts under Groq's free 12K tokens/min cap.
+        # The top of each section holds the core definitions/formulas — the most
+        # quizzable material — so a head-trim preserves grounding quality.
+        if len(body) > 1800:
+            body = body[:1800].rsplit("\n", 1)[0]
         print(f">>> remember: {topic}  ({len(body)} chars)")
         await memory.ingest_syllabus_topic(topic, body)
         seeded += 1

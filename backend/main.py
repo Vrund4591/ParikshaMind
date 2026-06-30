@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 import memory
+import question_bank
 
 app = FastAPI(title="ParikshaMind API")
 app.add_middleware(
@@ -60,11 +61,13 @@ async def session_start(req: StartReq):
     # recall() the learner's mastery to greet them + steer toward weak areas
     mastery = await memory.recall_mastery(req.user_id)
     topic = req.topic or DEFAULT_TOPIC
-    weak_hint = ""
-    if mastery:
-        weak_hint = f"Learner history: {mastery} Emphasise their weak areas."
 
-    questions = await memory.generate_quiz(topic, n=req.n, weak_hint=weak_hint)
+    # Serve from the pre-generated bank (instant, zero LLM tokens). Only fall back
+    # to live generation if the bank has nothing cached for this topic.
+    questions = question_bank.get_questions(topic, req.n)
+    if not questions:
+        weak_hint = f"Learner history: {mastery} Emphasise their weak areas." if mastery else ""
+        questions = await memory.generate_quiz(topic, n=req.n, weak_hint=weak_hint)
     if not questions:
         raise HTTPException(status_code=502, detail="Could not generate questions — please retry.")
 
