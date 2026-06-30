@@ -22,13 +22,31 @@ ParikshaMind uses Cognee's hybrid graph + vector memory so the tutor carries you
 **The demo moment:** Session 2 opens with *"Welcome back — last time you scored 2/5 on Emergency Provisions. Let's fix that first."* (and the topics you aced never reappear).
 
 ## How Cognee is used
-_Fill in during the build — point to the exact calls in `backend/`._
+A self-hosted Cognee knowledge graph (SQLite + LanceDB + Ladybug) is the memory layer. All four core APIs do visible work (`backend/memory.py`, `backend/main.py`):
+
+- **`remember()`** — the GSSSB syllabus is ingested into a shared `syllabus` graph; every quiz result is remembered into a per-learner `user_<id>` graph.
+- **`recall()`** — at each session start, recall the learner's mastery summary to greet them (*"Welcome back — last time you scored 2/5 on Heat Transfer…"*) and steer toward weak topics.
+- **`search()` / GRAPH_COMPLETION** — questions are generated grounded in the syllabus graph (pre-generated into a question bank so runtime is instant).
+- **`improve()`** — after each session, the learner's graph is re-weighted toward weak areas.
+- **`forget()`** — mastered topics are retired so they're not re-tested.
 
 ## Stack
-React (Vite) · FastAPI · **Cognee (self-hosted)** · Gemini 2.5 Flash (free tier) · fastembed (local embeddings)
+React (Vite) · FastAPI · **Cognee (self-hosted)** · **Groq `llama-3.3-70b` (free tier)** · fastembed (local embeddings). Zero paid services.
 
 ## Setup
-_Fill in during the build. See `backend/README.md` and `frontend/README.md`._
+**Backend** (Python + Cognee):
+```bash
+cd backend
+uv venv --python 3.12 && uv pip install -r requirements.txt
+cp ../.env.example .env          # add your free Groq key: https://console.groq.com/keys
+.venv/bin/python ingest_syllabus.py   # one-time: seed the syllabus graph  (server stopped)
+.venv/bin/python build_bank.py        # one-time: pre-generate the question bank (server stopped)
+.venv/bin/uvicorn main:app --port 8000
+```
+**Frontend** (React + Vite):
+```bash
+cd frontend && npm install && npm run dev   # http://localhost:5173
+```
 
 ## Demo
 _Video link + screenshots go here._
